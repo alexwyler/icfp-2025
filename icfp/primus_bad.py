@@ -44,9 +44,13 @@ def output_graph(map, rooms, starting):
     return output_map
 
 
+class Nope(Exception):
+    pass
+
+
 K = 6
 
-def main2():
+def go():
     puzz = api.API()
 
     puzz.select('primus')
@@ -86,17 +90,11 @@ def main2():
     res = puzz.explore(
         paths,
     )
-    # print(json.dumps(res, indent=4))
-    # rich.print(res)
 
     results = res['results']
 
     assert all(x[0] == results[0][0] for x in results)
 
-    # room0_id = results[0][0]
-    # room0_key = tuple(r[1] for r in results[::K*K])
-    # key = (room0_id, room0_key)
-    # print(key)
     keys = set()
 
     path_to_key = {}
@@ -117,7 +115,8 @@ def main2():
         assert label == labels2[len(path)]
         path_to_key[path] = key
         if key in key_to_label:
-            assert label == key_to_label[key], (label, key_to_label[key], key)
+            if label != key_to_label[key]:
+                raise Nope(f'{label} != {key_to_label[key]}')
         key_to_label[key] = label
 
         if len(path) > 1:
@@ -128,7 +127,8 @@ def main2():
             key_adjacency[prefix_key][int(path[-1])] = key
 
     print(len(keys))
-    assert len(keys) == N
+    if len(keys) != N:
+        raise Nope(f'only got {len(keys)}')
 
     skeys = sorted(keys)
     key_to_idx = {v: k for k, v in enumerate(skeys)}
@@ -144,6 +144,15 @@ def main2():
     puzz.guess(output)
     print("WOOOP?", res['queryCount'])
 
+
+def main():
+    while True:
+        try:
+            go()
+        except Nope as e:
+            print("RETRYING!!!", e)
+        else:
+            break
 
 if __name__ == "__main__":
     main()
