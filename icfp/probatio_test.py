@@ -1,5 +1,6 @@
 import copy
 import json
+import random
 
 from . import api
 
@@ -41,24 +42,21 @@ def main():
     puzz.select('probatio')
 
     n = 3
-    # paths = [
-    #     '012345' * (18//6) * n,
-    #     '123450' * (18//6) * n,
-    #     '234501' * (18//6) * n,
-    #     '345012' * (18//6) * n,
-    #     '543210' * (18//6) * n,
-    #     '432105' * (18//6) * n,
-    #     '555555' * (18//6) * n,
-    # ]
 
     # XXX: N.B!
     # This does not always work! But it sometimes works!
     paths = [
-        a + b# + c
-        for a in DIRS
-        for b in DIRS
-        # for c in DIRS
+        ''.join(str(random.randint(0, 5)) for _ in range(18*n))
     ]
+
+    # XXX: N.B!
+    # This does not always work! But it sometimes works!
+    # paths = [
+    #     a + b# + c
+    #     for a in DIRS
+    #     for b in DIRS
+    #     # for c in DIRS
+    # ]
 
     res = puzz.explore(
         paths,
