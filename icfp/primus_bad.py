@@ -60,12 +60,6 @@ def go():
 
     # XXX: N.B!
     # This does not always work! But it sometimes works!
-    paths = [
-        # ''.join(str(random.randint(0, 5)) for _ in range(18*n))
-    ]
-
-    # XXX: N.B!
-    # This does not always work! But it sometimes works!
     NS = 18*N - 7
     suffix = ''.join(str(random.randint(0, 5)) for _ in range(NS))
     suffix2 = ''.join(str(random.randint(0, 5)) for _ in range(NS))
@@ -75,7 +69,6 @@ def go():
         for a in DIRS
         for b in DIRS
         for c in DIRS
-        # for d in DIRS
     ] + [
         a + b
         for a in DIRS
