@@ -1,13 +1,14 @@
 import copy
 import json
 import random
+import sys
 
 from . import api
 
 DIRS = '012345'
 
 def output_graph(map):
-    all_conns = set()
+    all_conns = []
 
     map2 = copy.deepcopy(map)
     for from_, conns in map2.items():
@@ -15,8 +16,13 @@ def output_graph(map):
             if to is None:
                 continue
             ridx = map2[to].index(from_)
+            # null out the reverse connection so that we don't try to
+            # process it on that side and also so we can keep track
+            # of door assignments
             map2[to][ridx] = None
-            all_conns.add(((from_, idx), (to, ridx)))
+            # ... null out forward connection for cleanliness
+            map2[from_][idx] = None
+            all_conns.append(((from_, idx), (to, ridx)))
 
     output_map = dict(
         rooms=[0, 1, 2],  # XXX
@@ -71,7 +77,11 @@ def main():
             map[cur][int(step)] = next
 
     print(map)
-    print(map[1][5])
+
+    if any(any(x is None for x in xs) for xs in map.values()):
+        print("Nope, fucked")
+        sys.exit(1)
+
 
     output = output_graph(map)
 
