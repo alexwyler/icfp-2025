@@ -46,7 +46,7 @@ def output_graph(map):
 
 K = 6
 
-def main():
+def main2():
     puzz = api.API()
 
     puzz.select('primus')
@@ -61,11 +61,11 @@ def main():
     # XXX: N.B!
     # This does not always work! But it sometimes works!
     paths = [
-        a + b + c + d
+        a + b + c # + d
         for a in DIRS
         for b in DIRS
         for c in DIRS
-        for d in DIRS
+        # for d in DIRS
     ]
 
     res = puzz.explore(
@@ -114,8 +114,174 @@ def main():
 
     rich.print(groups)
 
+    map = {k: [None] * K for k in range(N)}
+    for labels, path in zip(results, paths):
+        for cur, next, step in zip(labels, labels[1:], path):
+            map[cur][int(step)] = next
 
-    # map = {k: [None] * 6 for k in range(N)}
+    # # for k in range(0, len(results), K):
+    # #     part = results[k:k+K]
+    # #     room_id = part[0][1]
+    # #     assert room_id == part[1][1]
+    # #     room_key = tuple(r[2] for r in part)
+    # #     key = (room_id, room_key)
+    # #     print(key)
+    # #     keys.add(key)
+    # for k in range(0, len(results), K):
+    #     part = results[k:k+K]
+    #     room_id = part[0][1]
+    #     assert room_id == part[1][1]
+    #     room_key = tuple(r[2] for r in part)
+    #     key = (room_id, room_key)
+    #     print(key)
+    #     keys.add(key)
+
+    return
+    map = {k: [None] * 6 for k in (0, 1, 2)}
+    for labels, path in zip(results, paths):
+        for cur, next, step in zip(labels, labels[1:], path):
+            map[cur][int(step)] = next
+
+    print(map)
+
+    assert not any(any(x is None for x in xs) for xs in map.values())
+
+    output = output_graph(map)
+
+    puzz.guess(output)
+
+
+def ok(k1, k2):
+    return all(
+        x1 is None or x2 is None or x1 == x2
+        for x1, x2 in zip(k1[0], k2[0])
+    )
+
+def merge(k1, k2):
+    assert ok(k1, k2)
+    return (
+        tuple(a1 if a1 is not None else a2 for a1, a2 in zip(k1[0], k2[0])),
+        k1[1] | k2[1],
+    )
+
+
+def partition(outs, n):
+    todo = list(outs)
+    buckets = [[] for _ in range(n)]
+    merged = [((None,) * K, frozenset()) for _ in range(n)]
+
+    buckets[0].append(todo[0])
+    merged[0] = todo[0]
+
+    def backtrack(i) -> bool:
+        if i >= len(todo):
+            return True
+        el = todo[i]
+        for j, bucket in enumerate(buckets):
+            old = merged[j]
+            # if all(ok(el, b) for b in bucket):
+            if ok(el, old):
+                bucket.append(el)
+                merged[j] = merge(old, el)
+                if backtrack(i+1):
+                    return True
+                bucket.pop()
+                merged[j] = old
+        return False
+
+    assert backtrack(1) == True
+    return buckets, merged
+
+
+def main():
+    puzz = api.API()
+
+    puzz.select('primus')
+    N = 6
+    # puzz.select('secundus')
+    # N = 12
+
+    # XXX: N.B!
+    # This does not always work! But it sometimes works!
+    paths = [
+        ''.join(str(random.randint(0, 5)) for _ in range(18*N))
+        for _ in range(3)
+    ]
+
+    # XXX: N.B!
+    # This does not always work! But it sometimes works!
+    # paths = [
+    #     a + b + c # + d
+    #     for a in DIRS
+    #     for b in DIRS
+    #     for c in DIRS
+    #     # for d in DIRS
+    # ]
+
+    res = puzz.explore(
+        paths,
+    )
+    print(json.dumps(res, indent=4))
+
+    results = res['results']
+
+    room0_id = results[0][0]
+    # room0_key = tuple(r[1] for r in results[::K*K])
+    # key = (room0_id, room0_key)
+    # print(key)
+    keys = set()
+
+    color_opts = [set() for _ in range(4)]
+    nobes = {}
+    for labels, path in zip(results, paths):
+        prev = None
+        for i, (cur, next, sstep) in enumerate(zip(labels, labels[1:], path)):
+            prefix = path[:i]
+            step = int(sstep)
+            print(prefix, cur, next, step)
+
+            if prefix not in nobes:
+                nobes[prefix] = (cur, [None] * K)
+            nobes[prefix][1][int(step)] = next
+
+            key = tuple(next if i == step else None for i in range(K))
+            # XXX: prev
+            color_opts[cur].add(
+                (key, frozenset([prev]) if prev is not None else frozenset())
+            )
+
+            prev = step
+
+            # map[cur][int(step)] = next
+
+    # nobes = {k: (v1, tuple(v2)) for k, (v1, v2) in nobes.items()}
+    rich.print(color_opts)
+
+    buckets, merged = partition(color_opts[0], n=2)
+    print("BUCKETS:")
+    rich.print(buckets)
+    print("MERGED:")
+    rich.print(merged)
+
+    # keys = set(nobes.values())
+    # print(len(keys))
+    # assert len(keys) == N
+
+    # ids_to_rooms = sorted(keys, key=lambda x: x != nobes[''])
+    # rooms_to_ids = {v: k for k, v in enumerate(ids_to_rooms)}
+    # rich.print(rooms_to_ids)
+
+    # all_colors = sorted(v[0] for v in ids_to_rooms)
+    # print(all_colors)
+    # assert all_colors == sorted(i & 3 for i in range(N))
+
+    # groups = {i: () for i in range(4)}
+    # for color, outs in ids_to_rooms:
+    #     groups[color] += (outs,)
+
+    # rich.print(groups)
+
+    # map = {k: [None] * K for k in range(N)}
     # for labels, path in zip(results, paths):
     #     for cur, next, step in zip(labels, labels[1:], path):
     #         map[cur][int(step)] = next
