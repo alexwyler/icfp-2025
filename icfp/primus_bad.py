@@ -53,10 +53,12 @@ K = 6
 def go():
     puzz = api.API()
 
-    puzz.select('primus')
-    N = 6
+    # puzz.select('primus')
+    # N = 6
     # puzz.select('secundus')
     # N = 12
+    puzz.select('tertius')
+    N = 18
 
     # XXX: N.B!
     # This does not always work! But it sometimes works!
@@ -123,6 +125,9 @@ def go():
     if len(keys) != N:
         raise Nope(f'only got {len(keys)}')
 
+    if len(key_adjacency) != N:
+        raise Nope(f'key_adjacency only got {len(key_adjacency)}')
+
     skeys = sorted(keys)
     key_to_idx = {v: k for k, v in enumerate(skeys)}
     adj = {
@@ -132,6 +137,7 @@ def go():
     rooms = [key_to_label[k] for k in skeys]
     starting = key_to_idx[path_to_key['']]
 
+    rich.print(adj)
     output = output_graph(adj, rooms, starting)
 
     puzz.guess(output)
