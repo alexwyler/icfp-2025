@@ -175,7 +175,11 @@ def partition(outs, n):
 
     def backtrack(i) -> bool:
         if i >= len(todo):
-            return True
+            # return True
+            # yield copy.deepcopy(buckets), tuple(merged)
+            print("!!", tuple(merged))
+            yield buckets, tuple(merged)
+            return
         el = todo[i]
         for j, bucket in enumerate(buckets):
             old = merged[j]
@@ -183,14 +187,16 @@ def partition(outs, n):
             if ok(el, old):
                 bucket.append(el)
                 merged[j] = merge(old, el)
-                if backtrack(i+1):
-                    return True
+                yield from backtrack(i+1)
+                # if backtrack(i+1):
+                #     return True
                 bucket.pop()
                 merged[j] = old
         return False
 
-    assert backtrack(1) == True
-    return buckets, merged
+    # assert backtrack(1) == True
+    # return buckets, merged
+    yield from backtrack(1)
 
 
 def main():
@@ -205,11 +211,11 @@ def main():
     # This does not always work! But it sometimes works!
     paths = [
         ''.join(str(random.randint(0, 5)) for _ in range(18*N))
-        for _ in range(3)
+        for _ in range(2)
     ]
 
-    # XXX: N.B!
-    # This does not always work! But it sometimes works!
+    # # XXX: N.B!
+    # # This does not always work! But it sometimes works!
     # paths = [
     #     a + b + c # + d
     #     for a in DIRS
@@ -257,7 +263,16 @@ def main():
     # nobes = {k: (v1, tuple(v2)) for k, (v1, v2) in nobes.items()}
     rich.print(color_opts)
 
-    buckets, merged = partition(color_opts[0], n=2)
+    # [(buckets, merged)] = partition(color_opts[0], n=2)
+    asdf = list(partition(color_opts[0], n=2))
+    print(len(asdf))
+    unique_merged = {k for _, k in asdf}
+    # rich.print(unique_merged)
+    unique_merged2 = {tuple(k1[0] for k1 in k) for k in unique_merged}
+    print("UNIQUE", len(unique_merged), len(unique_merged2))
+    rich.print(unique_merged2)
+
+    buckets, merged = asdf[0]
     print("BUCKETS:")
     rich.print(buckets)
     print("MERGED:")
