@@ -139,11 +139,13 @@ def go():
 
 
 def main():
+    i = 1
     while True:
+        print("ATTEMPT", i)
         try:
             go()
         except Nope as e:
-            print("RETRYING!!!", e)
+            print("FAILURE!!!", e)
         else:
             break
 
