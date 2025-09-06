@@ -478,12 +478,13 @@ def collect_until_unique(
             cons += symmetry_breakers(spec, X)  # ← optional, but helps a lot
             return cons
 
-        is_unique, w0, w1 = unique_up_to_port_iso(ProblemSpec(), addl=addl)
+        is_unique, w0, w1 = unique_up_to_port_iso(ProblemSpec(n_vertices=n), addl=addl)
         print(f"[path {k}] unique up to port-preserving iso? {is_unique}")
         if is_unique:
             print(f"✅ Unique after {k} path(s).")
-            payload = build_guess_payload_from_model(w0, starting_room=0)
+            payload = build_guess_payload_from_model(w0, starting_room=0, n_ports=6, n_vertices=n)
             # Your API wrapper might accept just the map dict:
+            print(f"{payload}")
             print(puzz.guess(payload))
             return True, paths
 
@@ -491,27 +492,28 @@ def collect_until_unique(
     return False, paths
 
 
-def model_to_arrays(
-    m: ModelRef, n_vertices: int = 6, n_ports: int = 6
-) -> Tuple[List[int], List[List[int]]]:
-    """
-    Read `colors[v]` and `nxt[u][p]` from a solved model.
-    Assumes variable names: c_0..c_{n-1}, nxt_u_p for u in 0..n-1, p in 0..P-1
-    """
-    colors: List[int] = []
-    for v in range(n_vertices):
-        val = m.eval(Int(f"c_{v}"))
-        colors.append(int(val.as_long()))
-
-    nxt: List[List[int]] = []
-    for u in range(n_vertices):
-        row: List[int] = []
-        for p in range(n_ports):
-            val = m.eval(Int(f"nxt_{u}_{p}"))
-            row.append(int(val.as_long()))
-        nxt.append(row)
-
+def model_to_arrays(m: ModelRef, n_vertices: int, n_ports: int):
+    colors = [int(m.eval(Int(f"c_{v}")).as_long()) for v in range(n_vertices)]
+    nxt = [
+        [int(m.eval(Int(f"nxt_{u}_{p}")).as_long()) for p in range(n_ports)]
+        for u in range(n_vertices)
+    ]
     return colors, nxt
+
+
+def build_guess_payload_from_model(
+    m: ModelRef,
+    starting_room: int,
+    n_vertices: int,
+    n_ports: int,
+):
+    colors, nxt = model_to_arrays(m, n_vertices=n_vertices, n_ports=n_ports)
+    pairs = build_connections_from_nxt(nxt)  # will raise if anything can’t be paired
+
+    connections = [
+        {"from": {"room": u, "door": p}, "to": {"room": v, "door": q}} for (u, p), (v, q) in pairs
+    ]
+    return {"rooms": colors, "startingRoom": starting_room, "connections": connections}
 
 
 # ---------- 2) Pair doors into undirected connections ----------
@@ -519,93 +521,69 @@ def model_to_arrays(
 
 def build_connections_from_nxt(
     nxt: List[List[int]],
-) -> List[Dict[str, Dict[str, int]]]:
+) -> List[Tuple[Tuple[int, int], Tuple[int, int]]]:
     """
-    Given nxt[u][p] = v (destination room when taking door p at room u),
-    produce a 1-to-1 pairing of 'doors' into undirected connections:
+    Pair *all* doors. For each door (u,p) with destination v = nxt[u][p]:
+      - if v != u: pair with some free q at v with nxt[v][q] == u
+      - if v == u: pair self-loop doors on u in disjoint pairs (last one with itself)
 
-    - For u != v: pair each (u,p) with a *free* q at v where nxt[v][q] == u.
-    - For self-loops u == v: pair the self-loop doors on u in disjoint pairs.
-      If there's an odd one left, it pairs with itself (rare; allowed as fallback).
-
-    Returns the exact structure expected in the API:
-      [{"from": {"room": u, "door": p}, "to": {"room": v, "door": q}}, ...]
+    Returns [((u,p),(v,q)), ...] covering every door exactly once.
+    Raises if an inter-room edge cannot find a return door.
     """
-    n = len(nxt)
-    P = len(nxt[0])
+    n, P = len(nxt), len(nxt[0])
     used = [[False] * P for _ in range(n)]
-    conns: List[Dict[str, Dict[str, int]]] = []
+    pairs: List[Tuple[Tuple[int, int], Tuple[int, int]]] = []
 
-    def take_pair(u: int, p: int, v: int, q: int) -> None:
+    def take(u: int, p: int, v: int, q: int) -> None:
         used[u][p] = True
         used[v][q] = True
-        conns.append(
-            {
-                "from": {"room": u, "door": p},
-                "to": {"room": v, "door": q},
-            }
-        )
+        pairs.append(((u, p), (v, q)))
 
-    # 1) Handle inter-room edges first (u != v)
+    # 1) Inter-room edges first
     for u in range(n):
         for p in range(P):
             if used[u][p]:
                 continue
             v = nxt[u][p]
-            if v != u:
-                # find a free return door q on v that leads back to u
-                q_sel: Optional[int] = None
-                for q in range(P):
-                    if not used[v][q] and nxt[v][q] == u:
-                        q_sel = q
-                        break
-                if q_sel is None:
-                    # This shouldn't happen if your constraints enforce "undirectedness with multiplicity".
-                    raise ValueError(f"No free return door for inter-room edge ({u},{p}) -> {v}")
-                take_pair(u, p, v, q_sel)
+            if v == u:
+                continue  # handled in self-loop pass
+            # Find a *free* return door q at v leading back to u
+            q_sel: Optional[int] = None
+            for q in range(P):
+                if not used[v][q] and nxt[v][q] == u:
+                    q_sel = q
+                    break
+            if q_sel is None:
+                # This means your model is missing a matching door on v.
+                # If that happens, the map cannot be built to API spec (undirected with door pairing).
+                raise ValueError(
+                    f"No return door at room {v} back to {u} for door ({u},{p}). "
+                    f"Set enforce_undirected=True in base constraints, or add multiplicity equality."
+                )
+            take(u, p, v, q_sel)
 
-    # 2) Handle self-loops (u == v): pair free self-loop doors on each room
+    # 2) Self-loops (u == nxt[u][p]): pair remaining self-loop doors on each room
     for u in range(n):
         self_ports = [p for p in range(P) if not used[u][p] and nxt[u][p] == u]
-        # pair them off arbitrarily
         while len(self_ports) >= 2:
             p = self_ports.pop()
             q = self_ports.pop()
-            take_pair(u, p, u, q)
+            take(u, p, u, q)
         if len(self_ports) == 1:
-            # degenerate fallback: pair a door with itself if odd count
+            # Allowed in this puzzle: pair a self-loop door with itself
             p = self_ports.pop()
-            take_pair(u, p, u, p)
+            take(u, p, u, p)
 
-    # 3) Sanity: every (room,door) should be used exactly once
-    # (Optional; comment out if you prefer to skip strict checking.)
+    # 3) Sanity: every (room, door) must be used exactly once
     for u in range(n):
         for p in range(P):
             if not used[u][p]:
-                raise AssertionError(f"Unpaired door remains at (room={u}, door={p})")
+                raise AssertionError(f"Door {p} of room {u} left unpaired")
 
-    return conns
+    return pairs
 
 
 # ---------- 3) Final payload builder ----------
-
-
-def build_guess_payload_from_model(
-    m: ModelRef,
-    starting_room: int = 0,
-    n_vertices: int = 6,
-    n_ports: int = 6,
-) -> Dict[str, object]:
-    """
-    Convert the solved Z3 model into the POST /guess map payload.
-    """
-    colors, nxt = model_to_arrays(m, n_vertices=n_vertices, n_ports=n_ports)
-    connections = build_connections_from_nxt(nxt)
-    return {
-        "rooms": colors,  # list[int] of length n_vertices
-        "startingRoom": starting_room,  # your chosen root index
-        "connections": connections,  # list[{"from":{room,door},"to":{room,door}}]
-    }
 
 
 # ---------- example main ----------
@@ -613,18 +591,18 @@ def build_guess_payload_from_model(
 if __name__ == "__main__":
 
     puzz = api.API()
-    ok, paths = collect_until_unique(
-        puzz,
-        problem_name="primus",
-        n=6,
-        steps_per_node=18,  # your 18*n
-        root_idx=0,
-        max_paths=100,
-        rng=random.Random(1234),  # optional determinism
-    )
+    while True:
+        ok, paths = collect_until_unique(
+            puzz,
+            problem_name="secundus",
+            n=12,
+            steps_per_node=18,  # your 18*n
+            root_idx=0,
+            max_paths=50,
+        )
 
-    print("\nFinal status:", "Unique ✅" if ok else "Not unique yet ❌")
-    print("\n# --- Observations to reuse ---")
-    for i, obs in enumerate(paths, 1):
-        print(f"P{i}_ports  = {list(obs.ports)}")
-        print(f"P{i}_colors = {list(obs.colors)}")
+        print("\nFinal status:", "Unique ✅" if ok else "Not unique yet ❌")
+        print("\n# --- Observations to reuse ---")
+        for i, obs in enumerate(paths, 1):
+            print(f"P{i}_ports  = {list(obs.ports)}")
+            print(f"P{i}_colors = {list(obs.colors)}")
