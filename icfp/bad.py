@@ -17,7 +17,11 @@ def output_graph(map, rooms, starting):
         for idx, to in enumerate(conns):
             if to is None:
                 continue
-            ridx = map2[to].index(from_)
+            try:
+                ridx = map2[to].index(from_)
+            except ValueError as e:
+                # breakpoint()
+                raise
             # null out the reverse connection so that we don't try to
             # process it on that side and also so we can keep track
             # of door assignments
@@ -77,77 +81,113 @@ def go(N=12):
     ]
     rich.print(suffixes)
 
-    core_bases = [
-        a + b
-        for a in DIRS
-        for b in DIRS
-    ] + [
-        a
-        for a in DIRS
-    ] + ['']
-    TRIES = N * 8
+    # core_bases = [
+    #     a + b
+    #     for a in DIRS
+    #     for b in DIRS
+    # ] + [
+    #     a
+    #     for a in DIRS
+    # ] + ['']
 
-    core_bases = sorted({
-        ''.join(str(random.randint(0, 5)) for _ in range(random.randint(1, N//2)))
-        for _ in range(TRIES)
-    })
-    rich.print(core_bases)
-    rich.print(len(core_bases))
 
-    bases = [
-        a + b
-        for a in core_bases
-        for b in DIRS
-    ] + ['']
-    bases.sort(key=lambda x: len(x))
-    paths = [x + s for x in bases for s in suffixes]
+    def add_suffixes(bases):
+        bases.sort(key=lambda x: len(x))
+        return [x + s for x in bases for s in suffixes]
 
-    res = puzz.explore(
-        paths,
-    )
 
-    results = res['results']
-
-    assert all(x[0] == results[0][0] for x in results)
+    # assert all(x[0] == results[0][0] for x in results)
 
     keys = set()
 
     path_to_key = {}
     key_to_label = {}
     key_adjacency = {}
+    key_to_path = {}
 
-    for i, path in enumerate(bases):
-        labels_n = [results[i * NUM_SUFFIXES + j] for j in range(NUM_SUFFIXES)]
-        labels1 = labels_n[0]
-        # labels1 = results[i * 2]
-        # labels2 = results[i * 2 + 1]
+    def process(results, bases, full_paths):
 
-        key = ''.join(''.join(str(x) for x in l[-NS:]) for l in labels_n)
-        print('path:', path, key)
+        for i, path in enumerate(bases):
+            labels_n = [
+                results[i * NUM_SUFFIXES + j] for j in range(NUM_SUFFIXES)
+            ]
+            labels1 = labels_n[0]
 
-        keys.add(key)
+            key = ''.join(''.join(str(x) for x in l[-NS-1:]) for l in labels_n)
+            print('path:', path, key)
 
-        label = labels1[len(path)]
-        print(label)
-        # assert label == labels2[len(path)]
-        path_to_key[path] = key
-        # if key in key_to_label:
-        #     if label != key_to_label[key]:
-        #         raise Nope(f'{label} != {key_to_label[key]}')
-        key_to_label[key] = label
+            keys.add(key)
 
-        if len(path) > 1 and (prefix := path[:-1]) in path_to_key:
-            prefix_key = path_to_key[prefix]
-            if prefix_key not in key_adjacency:
-                key_adjacency[prefix_key] = [None] * K
-            key_adjacency[prefix_key][int(path[-1])] = key
+            label = labels1[len(path)]
+            print(repr(path), repr(full_paths[i * NUM_SUFFIXES]))
+            print(len(path), NS, len(full_paths[i * NUM_SUFFIXES]))
+            assert len(path) + NS == len(full_paths[i * NUM_SUFFIXES])
+            print(label)
+            # assert label == labels2[len(path)]
+            path_to_key[path] = key
+            key_to_path[key] = path
+            if key in key_to_label:
+                assert label == int(key[0]), (label, int(key[0]))
+                assert label == key_to_label[key]
+                if label != key_to_label[key]:
+                    raise Nope(f'{label} != {key_to_label[key]}')
+            key_to_label[key] = label
+
+            if len(path) > 1 and (prefix := path[:-1]) in path_to_key:
+                prefix_key = path_to_key[prefix]
+                if prefix_key not in key_adjacency:
+                    key_adjacency[prefix_key] = [None] * K
+                key_adjacency[prefix_key][int(path[-1])] = key
+
+
+    TRIES = 5
+
+    i = 0
+    while len(keys) < N:
+        print()
+        print(f"HAVE {len(keys)} keys!!")
+        i += 1
+        if i*TRIES > (100 if N < 30 else 500):
+            raise Nope("too many tries")
+
+        bases = sorted({
+            ''.join(str(random.randint(0, 5)) for _ in range(random.randint(1, N//2)))
+            for _ in range(TRIES)
+        })
+        if i == 1:
+            bases.append('')
+        rich.print(bases)
+        rich.print(len(bases))
+
+        full_paths = add_suffixes(bases)
+        res = puzz.explore(full_paths)
+        results = res['results']
+
+        process(results, bases, full_paths)
+
+
+
 
     print(len(keys))
     if len(keys) != N:
         raise Nope(f'only got {len(keys)}')
 
+    min_bases = [key_to_path[k] for k in keys]
+
+    new_bases = [
+        a + b
+        for a in min_bases
+        for b in DIRS
+    ]
+    new_full_paths = add_suffixes(new_bases)
+    res = puzz.explore(new_full_paths)
+    results2 = res['results']
+    process(results2, new_bases, new_full_paths)
+
+
     if len(key_adjacency) != N:
-        raise Nope(f'key_adjacency only got {len(key_adjacency)}')
+        print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+        # raise Nope(f'key_adjacency only got {len(key_adjacency)}')
 
     skeys = sorted(keys)
     key_to_idx = {v: k for k, v in enumerate(skeys)}
