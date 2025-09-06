@@ -44,7 +44,6 @@ def output_graph(map, rooms, starting):
         ]
     )
 
-    print(all_conns)
     return output_map
 
 
@@ -53,6 +52,7 @@ class Nope(Exception):
 
 
 K = 6
+
 
 problems = {
     3: 'probatio',
@@ -134,7 +134,7 @@ def go(N, cutoff):
 
     rq = -1
     i = 0
-    while len(keys) < N or len(checked_keys) < N:
+    while len(checked_keys) < N:
         print()
         print(f"HAVE {len(keys)} keys!!")
         i += 1
@@ -144,13 +144,6 @@ def go(N, cutoff):
         # if i*TRIES > (100 if N < 30 else 500):
         if i*TRIES > 100 and len(keys) < N:
             raise Nope("too many tries")
-
-        bases = {
-            ''.join(str(random.randint(0, 5)) for _ in range(random.randint(1, N//2)))
-            for _ in range(TRIES)
-        }
-        if i == 1:
-            bases |= {''}
 
         unchecked = keys - checked_keys
         if unchecked:
@@ -162,6 +155,16 @@ def go(N, cutoff):
             }
 
             checked_keys |= unchecked
+        else:
+            bases = {
+                ''.join(
+                    str(random.randint(0, 5))
+                    for _ in range(random.randint(1, N//2))
+                )
+                for _ in range(TRIES)
+            }
+            if i == 1:
+                bases |= {''}
 
         bases -= seen
 
@@ -178,8 +181,6 @@ def go(N, cutoff):
             raise Nope(f"over cutoff {rq}")
 
         process(results, bases, full_paths)
-
-
 
 
     print(len(keys))
