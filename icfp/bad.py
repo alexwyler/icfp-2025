@@ -63,7 +63,7 @@ problems = {
     30: 'quintus',
 }
 
-def go(N=12):
+def go(N, cutoff):
     puzz = api.API()
 
     puzz.select(problems[N])
@@ -81,22 +81,9 @@ def go(N=12):
     ]
     rich.print(suffixes)
 
-    # core_bases = [
-    #     a + b
-    #     for a in DIRS
-    #     for b in DIRS
-    # ] + [
-    #     a
-    #     for a in DIRS
-    # ] + ['']
-
-
     def add_suffixes(bases):
         bases.sort(key=lambda x: len(x))
         return [x + s for x in bases for s in suffixes]
-
-
-    # assert all(x[0] == results[0][0] for x in results)
 
     keys = set()
 
@@ -141,19 +128,24 @@ def go(N=12):
                 key_adjacency[prefix_key][int(path[-1])] = key
 
 
-    TRIES = 5
-
     seen = set()
 
     checked_keys = set()
 
+    rq = -1
     i = 0
     while len(keys) < N or len(checked_keys) < N:
         print()
         print(f"HAVE {len(keys)} keys!!")
         i += 1
-        if i*TRIES > (100 if N < 30 else 500):
+        TRIES = 5 if i == 1 else 1
+
+
+        # if i*TRIES > (100 if N < 30 else 500):
+        if i*TRIES > 100 and len(keys) < N:
             raise Nope("too many tries")
+        if rq > cutoff:
+            raise Nope(f"over cutoff {rq}")
 
         bases = {
             ''.join(str(random.randint(0, 5)) for _ in range(random.randint(1, N//2)))
@@ -183,6 +175,7 @@ def go(N=12):
         full_paths = add_suffixes(bases)
         res = puzz.explore(full_paths)
         results = res['results']
+        rq = res['queryCount']
 
         process(results, bases, full_paths)
 
@@ -218,12 +211,15 @@ def main():
     N = 6
     if len(sys.argv) > 1:
         N = int(sys.argv[1])
+    cutoff = float('inf')
+    if len(sys.argv) > 2:
+        cutoff = int(sys.argv[2])
 
     i = 1
     while True:
         print("ATTEMPT", i)
         try:
-            go(N)
+            go(N, cutoff)
         except Nope as e:
             print("FAILURE!!!", e)
         else:
