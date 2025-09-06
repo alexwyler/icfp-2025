@@ -138,14 +138,12 @@ def go(N, cutoff):
         print()
         print(f"HAVE {len(keys)} keys!!")
         i += 1
-        TRIES = 5 if i == 1 else 1
+        TRIES = 4 if i == 1 else 3
 
 
         # if i*TRIES > (100 if N < 30 else 500):
         if i*TRIES > 100 and len(keys) < N:
             raise Nope("too many tries")
-        if rq > cutoff:
-            raise Nope(f"over cutoff {rq}")
 
         bases = {
             ''.join(str(random.randint(0, 5)) for _ in range(random.randint(1, N//2)))
@@ -176,6 +174,8 @@ def go(N, cutoff):
         res = puzz.explore(full_paths)
         results = res['results']
         rq = res['queryCount']
+        if rq > cutoff:
+            raise Nope(f"over cutoff {rq}")
 
         process(results, bases, full_paths)
 
