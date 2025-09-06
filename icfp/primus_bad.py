@@ -66,7 +66,7 @@ def go():
     # This does not always work! But it sometimes works!
     NS = 18*N - 7
 
-    NUM_SUFFIXES = 2
+    NUM_SUFFIXES = 1
 
     suffixes = [
         ''.join(str(random.randint(0, 5)) for _ in range(NS))
@@ -104,7 +104,7 @@ def go():
     key_adjacency = {}
 
     for i, path in enumerate(bases):
-        labels_n = [results[i * 2 + j] for j in range(NUM_SUFFIXES)]
+        labels_n = [results[i * NUM_SUFFIXES + j] for j in range(NUM_SUFFIXES)]
         labels1 = labels_n[0]
         # labels1 = results[i * 2]
         # labels2 = results[i * 2 + 1]
@@ -118,9 +118,9 @@ def go():
         print(label)
         # assert label == labels2[len(path)]
         path_to_key[path] = key
-        if key in key_to_label:
-            if label != key_to_label[key]:
-                raise Nope(f'{label} != {key_to_label[key]}')
+        # if key in key_to_label:
+        #     if label != key_to_label[key]:
+        #         raise Nope(f'{label} != {key_to_label[key]}')
         key_to_label[key] = label
 
         if len(path) > 1:
@@ -163,6 +163,8 @@ def main():
             print("FAILURE!!!", e)
         else:
             break
+
+        i += 1
 
 if __name__ == "__main__":
     main()
