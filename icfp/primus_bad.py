@@ -53,12 +53,14 @@ K = 6
 def go():
     puzz = api.API()
 
-    # puzz.select('primus')
-    # N = 6
+    puzz.select('primus')
+    N = 6
     # puzz.select('secundus')
     # N = 12
-    puzz.select('tertius')
-    N = 18
+    # puzz.select('tertius')
+    # N = 18
+    # puzz.select('quartus')
+    # N = 24
 
     # XXX: N.B!
     # This does not always work! But it sometimes works!
