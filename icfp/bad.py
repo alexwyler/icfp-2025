@@ -66,27 +66,38 @@ def go(N=12):
 
     # XXX: N.B!
     # This does not always work! But it sometimes works!
-    NS = 18*N - 7
+    # NS = 18*N - 12
+    NS = 17 * N - 1
 
-    NUM_SUFFIXES = 1
+    NUM_SUFFIXES = 2
 
     suffixes = [
         ''.join(str(random.randint(0, 5)) for _ in range(NS))
         for _ in range(NUM_SUFFIXES)
     ]
+    rich.print(suffixes)
 
-    bases = [
-        a + b + c
-        for a in DIRS
-        for b in DIRS
-        for c in DIRS
-    ] + [
+    core_bases = [
         a + b
         for a in DIRS
         for b in DIRS
     ] + [
         a
         for a in DIRS
+    ] + ['']
+    TRIES = N * 8
+
+    core_bases = sorted({
+        ''.join(str(random.randint(0, 5)) for _ in range(random.randint(1, N//2)))
+        for _ in range(TRIES)
+    })
+    rich.print(core_bases)
+    rich.print(len(core_bases))
+
+    bases = [
+        a + b
+        for a in core_bases
+        for b in DIRS
     ] + ['']
     bases.sort(key=lambda x: len(x))
     paths = [x + s for x in bases for s in suffixes]
@@ -112,7 +123,7 @@ def go(N=12):
         # labels2 = results[i * 2 + 1]
 
         key = ''.join(''.join(str(x) for x in l[-NS:]) for l in labels_n)
-        print(path[:-NS], key)
+        print('path:', path, key)
 
         keys.add(key)
 
@@ -125,8 +136,7 @@ def go(N=12):
         #         raise Nope(f'{label} != {key_to_label[key]}')
         key_to_label[key] = label
 
-        if len(path) > 1:
-            prefix = path[:-1]
+        if len(path) > 1 and (prefix := path[:-1]) in path_to_key:
             prefix_key = path_to_key[prefix]
             if prefix_key not in key_adjacency:
                 key_adjacency[prefix_key] = [None] * K
@@ -164,7 +174,7 @@ def main():
     while True:
         print("ATTEMPT", i)
         try:
-            go()
+            go(N)
         except Nope as e:
             print("FAILURE!!!", e)
         else:
