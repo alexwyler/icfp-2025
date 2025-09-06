@@ -91,7 +91,7 @@ def go(prob, N, cutoff):
     # NS = 18*N - 12
     NS = 4 * N - 3
 
-    NUM_SUFFIXES = 3
+    NUM_SUFFIXES = 2
 
     suffixes = [
         ''.join(str(random.randint(0, 5)) for _ in range(NS))
