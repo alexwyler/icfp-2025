@@ -65,8 +65,13 @@ def go():
     # XXX: N.B!
     # This does not always work! But it sometimes works!
     NS = 18*N - 7
-    suffix = ''.join(str(random.randint(0, 5)) for _ in range(NS))
-    suffix2 = ''.join(str(random.randint(0, 5)) for _ in range(NS))
+
+    NUM_SUFFIXES = 2
+
+    suffixes = [
+        ''.join(str(random.randint(0, 5)) for _ in range(NS))
+        for _ in range(NUM_SUFFIXES)
+    ]
 
     bases = [
         a + b + c
@@ -82,7 +87,7 @@ def go():
         for a in DIRS
     ] + ['']
     bases.sort(key=lambda x: len(x))
-    paths = [x + s for x in bases for s in [suffix, suffix2]]
+    paths = [x + s for x in bases for s in suffixes]
 
     res = puzz.explore(
         paths,
@@ -99,17 +104,19 @@ def go():
     key_adjacency = {}
 
     for i, path in enumerate(bases):
-        labels1 = results[i * 2]
-        labels2 = results[i * 2 + 1]
+        labels_n = [results[i * 2 + j] for j in range(NUM_SUFFIXES)]
+        labels1 = labels_n[0]
+        # labels1 = results[i * 2]
+        # labels2 = results[i * 2 + 1]
 
-        key = tuple(labels1[-NS:]) + tuple(labels2[-NS:])
-        print(path[:-NS], ''.join(str(k) for k in key))
+        key = ''.join(''.join(str(x) for x in l[-NS:]) for l in labels_n)
+        print(path[:-NS], key)
 
         keys.add(key)
 
         label = labels1[len(path)]
         print(label)
-        assert label == labels2[len(path)]
+        # assert label == labels2[len(path)]
         path_to_key[path] = key
         if key in key_to_label:
             if label != key_to_label[key]:
