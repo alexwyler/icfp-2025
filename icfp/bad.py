@@ -71,9 +71,9 @@ def go(N=12):
     # XXX: N.B!
     # This does not always work! But it sometimes works!
     # NS = 18*N - 12
-    NS = 17 * N - 1
+    NS = 14 * N - 1
 
-    NUM_SUFFIXES = 2
+    NUM_SUFFIXES = 1
 
     suffixes = [
         ''.join(str(random.randint(0, 5)) for _ in range(NS))
@@ -125,6 +125,7 @@ def go(N=12):
             print(label)
             # assert label == labels2[len(path)]
             path_to_key[path] = key
+            # if key not in key_to_path:
             key_to_path[key] = path
             if key in key_to_label:
                 assert label == int(key[0]), (label, int(key[0]))
@@ -142,23 +143,43 @@ def go(N=12):
 
     TRIES = 5
 
+    seen = set()
+
+    checked_keys = set()
+
     i = 0
-    while len(keys) < N:
+    while len(keys) < N or len(checked_keys) < N:
         print()
         print(f"HAVE {len(keys)} keys!!")
         i += 1
         if i*TRIES > (100 if N < 30 else 500):
             raise Nope("too many tries")
 
-        bases = sorted({
+        bases = {
             ''.join(str(random.randint(0, 5)) for _ in range(random.randint(1, N//2)))
             for _ in range(TRIES)
-        })
+        }
         if i == 1:
-            bases.append('')
+            bases |= {''}
+
+        unchecked = keys - checked_keys
+        if unchecked:
+            roots = {key_to_path[k] for k in unchecked}
+            bases = {
+                a + b
+                for a in roots
+                for b in DIRS
+            }
+
+            checked_keys |= unchecked
+
+        bases -= seen
+
         rich.print(bases)
         rich.print(len(bases))
 
+        seen |= set(bases)
+        bases = list(bases)
         full_paths = add_suffixes(bases)
         res = puzz.explore(full_paths)
         results = res['results']
@@ -172,22 +193,10 @@ def go(N=12):
     if len(keys) != N:
         raise Nope(f'only got {len(keys)}')
 
-    min_bases = [key_to_path[k] for k in keys]
-
-    new_bases = [
-        a + b
-        for a in min_bases
-        for b in DIRS
-    ]
-    new_full_paths = add_suffixes(new_bases)
-    res = puzz.explore(new_full_paths)
-    results2 = res['results']
-    process(results2, new_bases, new_full_paths)
-
-
     if len(key_adjacency) != N:
         print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-        # raise Nope(f'key_adjacency only got {len(key_adjacency)}')
+        rich.print(key_adjacency)
+        raise Nope(f'key_adjacency only got {len(key_adjacency)}')
 
     skeys = sorted(keys)
     key_to_idx = {v: k for k, v in enumerate(skeys)}
