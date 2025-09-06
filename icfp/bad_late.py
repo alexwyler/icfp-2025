@@ -21,6 +21,7 @@ def output_graph(map, rooms, starting):
                 ridx = map2[to].index(from_)
             except ValueError as e:
                 # breakpoint()
+                raise Nope(f"what the fuck: {e}")
                 raise
             # null out the reverse connection so that we don't try to
             # process it on that side and also so we can keep track
@@ -88,19 +89,27 @@ def go(prob, N, cutoff):
     # XXX: N.B!
     # This does not always work! But it sometimes works!
     # NS = 18*N - 12
-    NS = 4 * N - 1
+    NS = 4 * N - 3
 
-    NUM_SUFFIXES = 1
+    NUM_SUFFIXES = 3
 
     suffixes = [
         ''.join(str(random.randint(0, 5)) for _ in range(NS))
         for _ in range(NUM_SUFFIXES)
     ]
+    # assert NUM_SUFFIXES == 2
+    prefixes = [
+        '',
+        '[3]',
+    ]
+    if NUM_SUFFIXES == 3:
+        prefixes.append('[2]')
+
     rich.print(suffixes)
 
     def add_suffixes(bases):
         bases.sort(key=lambda x: len(x))
-        return [x + s for x in bases for s in suffixes]
+        return [p + x + s for x in bases for p, s in zip(prefixes, suffixes)]
 
     keys = set()
 
@@ -185,6 +194,9 @@ def go(prob, N, cutoff):
         seen |= set(bases)
         bases = list(bases)
         full_paths = add_suffixes(bases)
+        if any(len(x) > 6*N for x in full_paths):
+            raise Nope("path too long")
+
         res = puzz.explore(full_paths)
         results = res['results']
         rq = res['queryCount']
