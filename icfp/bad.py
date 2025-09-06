@@ -50,17 +50,19 @@ class Nope(Exception):
 
 K = 6
 
-def go():
+problems = {
+    3: 'probatio',
+    6: 'primus',
+    12: 'secundus',
+    18: 'tertius',
+    24: 'quartus',
+    30: 'quintus',
+}
+
+def go(N=12):
     puzz = api.API()
 
-    puzz.select('primus')
-    N = 6
-    # puzz.select('secundus')
-    # N = 12
-    # puzz.select('tertius')
-    # N = 18
-    # puzz.select('quartus')
-    # N = 24
+    puzz.select(problems[N])
 
     # XXX: N.B!
     # This does not always work! But it sometimes works!
@@ -154,6 +156,10 @@ def go():
 
 
 def main():
+    N = 6
+    if len(sys.argv) > 1:
+        N = int(sys.argv[1])
+
     i = 1
     while True:
         print("ATTEMPT", i)
