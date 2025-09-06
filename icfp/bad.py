@@ -54,24 +54,41 @@ class Nope(Exception):
 K = 6
 
 
-problems = {
-    3: 'probatio',
-    6: 'primus',
-    12: 'secundus',
-    18: 'tertius',
-    24: 'quartus',
-    30: 'quintus',
-}
+problems = [
+    {
+        3: 'probatio',
+        6: 'primus',
+        12: 'secundus',
 
-def go(N, cutoff):
+        18: 'tertius',
+        24: 'quartus',
+        30: 'quintus',
+    },
+    {
+        12: 'aleph',
+        24: 'beth',
+        36: 'gimel',
+        48: 'daleth',
+        60: 'he',
+    },
+    {
+        18: 'vau',
+        36: 'zain',
+        54: 'hhet',
+        72: 'teth',
+        90: 'iod',
+    }
+]
+
+def go(prob, N, cutoff):
     puzz = api.API()
 
-    puzz.select(problems[N])
+    puzz.select(problems[prob][N])
 
     # XXX: N.B!
     # This does not always work! But it sometimes works!
     # NS = 18*N - 12
-    NS = 14 * N - 1
+    NS = 4 * N - 1
 
     NUM_SUFFIXES = 1
 
@@ -109,10 +126,7 @@ def go(N, cutoff):
             print(repr(path), repr(full_paths[i * NUM_SUFFIXES]))
             print(len(path), NS, len(full_paths[i * NUM_SUFFIXES]))
             assert len(path) + NS == len(full_paths[i * NUM_SUFFIXES])
-            print(label)
-            # assert label == labels2[len(path)]
             path_to_key[path] = key
-            # if key not in key_to_path:
             key_to_path[key] = path
             if key in key_to_label:
                 assert label == int(key[0]), (label, int(key[0]))
@@ -138,11 +152,8 @@ def go(N, cutoff):
         print()
         print(f"HAVE {len(keys)} keys!!")
         i += 1
-        TRIES = 4 if i == 1 else 3
-
-
-        # if i*TRIES > (100 if N < 30 else 500):
-        if i*TRIES > 100 and len(keys) < N:
+        tries = 4 if i == 1 else 3
+        if i*tries > 100 and len(keys) < N:
             raise Nope("too many tries")
 
         unchecked = keys - checked_keys
@@ -161,7 +172,7 @@ def go(N, cutoff):
                     str(random.randint(0, 5))
                     for _ in range(random.randint(1, N//2))
                 )
-                for _ in range(TRIES)
+                for _ in range(tries)
             }
             if i == 1:
                 bases |= {''}
@@ -209,18 +220,17 @@ def go(N, cutoff):
 
 
 def main():
-    N = 6
-    if len(sys.argv) > 1:
-        N = int(sys.argv[1])
+    prob = int(sys.argv[1])
+    N = int(sys.argv[2])
     cutoff = float('inf')
-    if len(sys.argv) > 2:
-        cutoff = int(sys.argv[2])
+    if len(sys.argv) > 3:
+        cutoff = int(sys.argv[3])
 
     i = 1
     while True:
         print("ATTEMPT", i)
         try:
-            go(N, cutoff)
+            go(prob, N, cutoff)
         except Nope as e:
             print("FAILURE!!!", e)
         else:
