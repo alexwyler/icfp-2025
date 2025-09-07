@@ -18,6 +18,7 @@ class API:
     def _post(self, path: str, body: Dict[str, Any]) -> Dict[str, Any]:
         url = f"{self.base_url}{path}"
         headers = {"Content-Type": "application/json"}
+        print(f"POST {url} {json.dumps(body)}")
         resp = self.session.post(url, headers=headers, data=json.dumps(body))
         print(f"{resp} {resp.text}")
         resp.raise_for_status()

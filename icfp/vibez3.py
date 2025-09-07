@@ -1,26 +1,54 @@
 from __future__ import annotations
 
+import builtins
 import json
 import random
+import traceback
 from dataclasses import dataclass
 from itertools import permutations
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple, cast
 
 from z3 import (
     And,
+    ApplyResult,
     ArithRef,
+    Array,
+    ArrayRef,
+    AstRef,
     BoolRef,
     BoolVal,
     Distinct,
+    FreshBool,
+    FuncDeclRef,
+    Goal,
+    Implies,
     Int,
+    IntSort,
     IntVal,
     ModelRef,
     Not,
     Or,
+    Select,
     Solver,
+    SolverFor,
     Sum,
+    Tactic,
     sat,
+    set_param,
 )
+
+CORES = 12
+
+set_param("parallel.enable", True)  # allow internal parallelism
+set_param("sat.threads", CORES)  # SAT engine worker threads (if used)
+set_param("smt.relevancy", 2)  # more aggressive relevance propagation
+set_param("parallel.enable", True)
+set_param("verbose", 0)
+set_param("trace", False)
+
+
+# set maximum threads (use however many cores you want)
+set_param("parallel.threads.max", CORES)
 
 from icfp import api
 
@@ -45,41 +73,40 @@ class ProblemSpec:
 
 @dataclass
 class Vars:
-    color: List[ArithRef]  # color[v] ∈ {0..C-1}
-    nxt: List[
-        List[ArithRef]
-    ]  # nxt[u][p] ∈ {0..n-1}, where taking port p at u sends you to nxt[u][p]
+    color: List[ArithRef]  # color[v] ∈ 0..C-1
+    nxt_arr: List[ArrayRef]  # NXT[p]: Int → Int, maps room u ↦ v
 
 
 def build_variables(spec: ProblemSpec) -> Vars:
     n, P = spec.n_vertices, spec.n_ports
-    color: List[ArithRef] = [Int(f"c_{v}") for v in range(n)]
-    nxt: List[List[ArithRef]] = [[Int(f"nxt_{u}_{p}") for p in range(P)] for u in range(n)]
-    return Vars(color=color, nxt=nxt)
+    color = [Int(f"c_{v}") for v in range(n)]
+    # one array per port
+    nxt_arr = [Array(f"nxt_p{p}", IntSort(), IntSort()) for p in range(P)]
+    return Vars(color=color, nxt_arr=nxt_arr)
 
 
-def base_constraints(spec: ProblemSpec, X: Vars, enforce_undirected: bool = True) -> List[BoolRef]:
+def base_constraints(spec: ProblemSpec, X: Vars, enforce_undirected: bool = False) -> List[BoolRef]:
     cons: List[BoolRef] = []
     n, C, P = spec.n_vertices, spec.n_colors, spec.n_ports
 
-    # domains
+    # colors in range
     for v in range(n):
         cons += [X.color[v] >= IntVal(0), X.color[v] < IntVal(C)]
-    for u in range(n):
-        for p in range(P):
-            cons += [X.nxt[u][p] >= IntVal(0), X.nxt[u][p] < IntVal(n)]
+
+    # array ranges: for each concrete u, 0 ≤ Select(NXT[p], u) < n
+    for p in range(P):
+        for u in range(n):
+            v = X.nxt_arr[p][IntVal(u)]  # shorthand for Select
+            cons += [v >= IntVal(0), v < IntVal(n)]
 
     if enforce_undirected:
-        # For every (u,p), require existence of some q s.t. nxt[nxt[u][p]][q] == u.
-        # Encode via case split to avoid symbolic indexing:
+        # For each (u,p), require ∃q: Select(NXT[q], v) == u, where v = Select(NXT[p], u).
+        # Encode via finite case split on q (small P=6).
         for u in range(n):
             for p in range(P):
-                exists_return: List[BoolRef] = []
-                for v in range(n):
-                    # if nxt[u][p] == v then (∨_q nxt[v][q] == u)
-                    back: List[BoolRef] = [X.nxt[v][q] == IntVal(u) for q in range(P)]
-                    exists_return.append(zall([X.nxt[u][p] == IntVal(v), zany(back)]))
-                cons.append(zany(exists_return))
+                v = X.nxt_arr[p][IntVal(u)]
+                backs = [X.nxt_arr[q][v] == IntVal(u) for q in range(P)]
+                cons.append(zany(backs))
     return cons
 
 
@@ -104,35 +131,21 @@ def _color_at_node_equals(
 
 
 def add_path_constraints(
-    spec: ProblemSpec,
-    X: Vars,
-    observations: Sequence[PathObservation],
-    root_idx: int = 0,
+    spec: ProblemSpec, X: Vars, observations: Sequence[PathObservation], root_idx=0
 ) -> List[BoolRef]:
     cons: List[BoolRef] = []
     n, P = spec.n_vertices, spec.n_ports
 
     for i, obs in enumerate(observations):
         L = len(obs.ports)
-        assert len(obs.colors) == L + 1, "colors must include root: len(colors) == len(ports) + 1"
-
-        nodes: List[ArithRef] = [Int(f"{obs.name}{i}_t{t}") for t in range(L + 1)]
+        assert len(obs.colors) == L + 1
+        nodes = [Int(f"{obs.name}{i}_t{t}") for t in range(L + 1)]
         cons.append(nodes[0] == IntVal(root_idx))
         for t in range(L + 1):
             cons += [nodes[t] >= IntVal(0), nodes[t] < IntVal(n)]
-
-        # colors along the walk
-        for t, c in enumerate(obs.colors):
-            cons.append(_color_at_node_equals(spec, X, nodes[t], c))
-
-        # transitions
+            cons.append(_color_at_node_equals(spec, X, nodes[t], obs.colors[t]))
         for t, p_t in enumerate(obs.ports):
-            assert 0 <= p_t < P
-            per_u: List[BoolRef] = []
-            for u in range(n):
-                per_u.append(zall([nodes[t] == IntVal(u), nodes[t + 1] == X.nxt[u][p_t]]))
-            cons.append(zany(per_u))
-
+            cons.append(nodes[t + 1] == X.nxt_arr[p_t][nodes[t]])  # <-- single Select
     return cons
 
 
@@ -141,19 +154,6 @@ def add_path_constraints(
 Permutation = Tuple[int, ...]
 
 # ======== scalable uniqueness (no n! orbit) ========
-
-from typing import Iterable, List, Optional, Sequence, Tuple
-
-from z3 import And, BoolRef, Int, IntVal, ModelRef, Not, Solver, sat
-
-# Reuse your zall/zany helpers already defined in this file.
-
-
-def _model_to_arrays(m: ModelRef, n: int, P: int) -> Tuple[List[int], List[List[int]]]:
-    """Read colors[v] and nxt[u][p] from the Z3 model using your variable names."""
-    colors = [int(m.eval(Int(f"c_{v}")).as_long()) for v in range(n)]
-    nxt = [[int(m.eval(Int(f"nxt_{u}_{p}")).as_long()) for p in range(P)] for u in range(n)]
-    return colors, nxt
 
 
 def _canonical_key(colors: List[int], nxt: List[List[int]]) -> str:
@@ -198,36 +198,98 @@ def _canonical_key(colors: List[int], nxt: List[List[int]]) -> str:
 
 
 def _lex_leq(xs: Sequence[ArithRef], ys: Sequence[ArithRef]) -> BoolRef:
+    """xs <=_lex ys (always returns BoolRef)."""
     clauses: List[BoolRef] = []
-    prefix_equal: List[BoolRef] = []
+    prefix: List[BoolRef] = []
     for i in range(len(xs)):
-        clauses.append(And(*(prefix_equal + [xs[i] <= ys[i]])))
-        prefix_equal.append(xs[i] == ys[i])
+        clauses.append(zall(prefix + [xs[i] <= ys[i]]))
+        prefix.append(xs[i] == ys[i])
     return zany(clauses)
 
 
+def _room_ports(spec: ProblemSpec, X: Vars, i: int) -> List[ArithRef]:
+    """
+    Return the 'row' describing room i's transitions across all ports, in either model:
+      - matrix model: [X.nxt[i][p] for p in 0..P-1]
+      - array  model: [X.nxt_arr[p][i] for p in 0..P-1]
+    """
+    P = spec.n_ports
+    if hasattr(X, "nxt"):  # List[List[Int]] model
+        return [X.nxt[i][p] for p in range(P)]
+    if hasattr(X, "nxt_arr"):  # Array-per-port model
+        # index arrays with concrete IntVal(i) to stay in QF_FD world
+        return [X.nxt_arr[p][IntVal(i)] for p in range(P)]
+    raise AttributeError("Vars has neither 'nxt' nor 'nxt_arr'")
+
+
 def symmetry_breakers(spec: ProblemSpec, X: Vars) -> List[BoolRef]:
-    """Lex-order rooms by (color, nxt-row)."""
-    n, P = spec.n_vertices, spec.n_ports
+    """Lex-order rooms by (color, port-row) to cut label symmetries."""
+    n = spec.n_vertices
     cons: List[BoolRef] = []
     for i in range(n - 1):
-        key_i = [X.color[i]] + [X.nxt[i][p] for p in range(P)]
-        key_j = [X.color[i + 1]] + [X.nxt[i + 1][p] for p in range(P)]
+        key_i = [X.color[i]] + _room_ports(spec, X, i)
+        key_j = [X.color[i + 1]] + _room_ports(spec, X, i + 1)
         cons.append(_lex_leq(key_i, key_j))
     return cons
 
 
 def _block_exact_model(spec: ProblemSpec, X: Vars, m: ModelRef) -> BoolRef:
-    """Block exactly this labeled assignment (not its orbit)."""
+    """Block exactly this labeled assignment, including arrays via Select(...) cells."""
     n, P = spec.n_vertices, spec.n_ports
     eqs: List[BoolRef] = []
+    # colors
     for v in range(n):
-        eqs.append(X.color[v] == IntVal(int(m[X.color[v]].as_long())))
+        val = int(m.eval(X.color[v]).as_long())
+        eqs.append(X.color[v] == IntVal(val))
+    # array cells (every concrete u, p)
     for u in range(n):
         for p in range(P):
-            eqs.append(X.nxt[u][p] == IntVal(int(m[X.nxt[u][p]].as_long())))
-    # Using zall avoids Pylance's bool/Probe typing edge cases
+            val = int(m.eval(Select(X.nxt_arr[p], IntVal(u))).as_long())
+            eqs.append(Select(X.nxt_arr[p], IntVal(u)) == IntVal(val))
     return Not(zall(eqs))
+
+
+def enumerate_uniqueness_with_assumptions(
+    s: Solver,
+    spec: ProblemSpec,
+    X: Vars,
+    *,
+    max_models: int = 10000,
+) -> Tuple[bool, Optional[ModelRef], Optional[ModelRef]]:
+    n, P = spec.n_vertices, spec.n_ports
+
+    if s.check() != sat:
+        return False, None, None  # constraints inconsistent
+
+    m0 = s.model()
+    colors0, nxt0 = model_to_arrays_using_X(m0, spec, X)
+    key0 = _canonical_key(colors0, nxt0)
+
+    # Add block for m0 behind an assumption
+    assumps: List[BoolRef] = []
+    b0 = FreshBool("blk")
+    s.add(Implies(b0, _block_exact_model(spec, X, m0)))
+    assumps.append(b0)
+
+    seen = 0
+    while seen < max_models:
+        if s.check(assumps) != sat:
+            # exhausted all labelings in the same iso-class
+            return True, m0, None
+
+        m = s.model()
+        colors, nxt = model_to_arrays_using_X(m, spec, X)
+        key = _canonical_key(colors, nxt)
+        if key != key0:
+            # found a non-isomorphic model
+            return False, m0, m
+
+        bi = FreshBool("blk")
+        s.add(Implies(bi, _block_exact_model(spec, X, m)))
+        assumps.append(bi)
+        seen += 1
+
+    return True, m0, None  # hit cap; practically “unique” for your sizes
 
 
 def unique_up_to_port_iso(
@@ -245,7 +307,8 @@ def unique_up_to_port_iso(
     Returns (is_unique, representative_model, counterexample_if_any).
     """
     # Build a fresh solver (we don't use your old orbit-block machinery)
-    s = Solver()
+    s = SolverFor("QF_FD")
+    s.set("threads", CORES)  # per-solver thread hint
     X = build_variables(spec)
     # Base constraints + caller-provided extras (paths, etc.)
     s.add(base_constraints(spec, X))
@@ -257,7 +320,7 @@ def unique_up_to_port_iso(
     n, P = spec.n_vertices, spec.n_ports
 
     m0 = s.model()
-    colors0, nxt0 = _model_to_arrays(m0, n, P)
+    colors0, nxt0 = model_to_arrays(m0, n, P)
     key0 = _canonical_key(colors0, nxt0)
 
     # Enumerate all labelings within this iso-class, or until we find a different class
@@ -265,7 +328,7 @@ def unique_up_to_port_iso(
     s.add(_block_exact_model(spec, X, m0))
     while seen < max_models and s.check() == sat:
         m = s.model()
-        colors, nxt = _model_to_arrays(m, n, P)
+        colors, nxt = model_to_arrays(m, n, P)
         key = _canonical_key(colors, nxt)
         if key != key0:
             # Found a genuinely non-isomorphic model
@@ -275,16 +338,6 @@ def unique_up_to_port_iso(
 
     # No non-isomorphic model found
     return (True, m0, None)
-
-
-def _color_at_node_equals(
-    spec: ProblemSpec, X: Vars, node_var: ArithRef, color_val: int
-) -> BoolRef:
-    n = spec.n_vertices
-    cases: List[BoolRef] = []
-    for u in range(n):
-        cases.append(zall([node_var == IntVal(u), X.color[u] == IntVal(color_val)]))
-    return zany(cases)
 
 
 def _color_var_of_impl(spec: ProblemSpec, X: Vars) -> Callable[[ArithRef, int], BoolRef]:
@@ -434,71 +487,85 @@ def colors_for_path(gt: GroundTruth, ports_seq: Sequence[int], root: int = 0) ->
 
 
 def collect_until_unique(
-    puzz,  # your api.API() object
-    problem_name: str = "primus",
-    n: int = 6,  # number of nodes
-    steps_per_node: int = 18,  # your “18 * n” per path choice
+    puzz,
+    problem_name: str,
+    n: int,
+    steps_per_node: int = 18,
     root_idx: int = 0,
-    max_paths: int = 6,  # safety cap
+    max_paths: int = 6,
+    threads: int = CORES,
+    undirected: bool = False,
     rng: random.Random | None = None,
-) -> Tuple[bool, List[PathObservation]]:
-    """
-    Repeatedly query the puzzle with a new random path of length steps_per_node*n.
-    After each result, accumulate constraints and check uniqueness up to port-preserving isomorphism.
-    Returns (is_unique, paths).
-    """
+) -> Tuple[bool, List[PathObservation], Optional[ModelRef]]:
     rng = rng or random.Random()
     puzz.select(problem_name)
 
+    spec = ProblemSpec(n_vertices=n, n_colors=4, n_ports=6)
+
+    # Build one solver and keep reusing it
+    s = SolverFor("QF_FD")
+    s.set("threads", threads)
+    X = build_variables(spec)
+    s.add(base_constraints(spec, X, enforce_undirected=undirected))
+    # Optional symmetry breakers still work with arrays:
+    s.add(symmetry_breakers(spec, X))
+
     paths: List[PathObservation] = []
-    L = steps_per_node * n  # total steps per sample path
+    L = steps_per_node * n
 
     for k in range(1, max_paths + 1):
-        # 1) sample a fresh random path (0..5 per step)
         ports = [rng.randint(0, 5) for _ in range(L)]
         ports_str = "".join(map(str, ports))
         print(f"[path {k}] ports={ports_str}")
-
-        # 2) query the puzzle (expects colors root-inclusive, len = L+1)
         res = puzz.explore([ports_str])
         colors = res["results"][0]
         print(f"[path {k}] colors({len(colors)})={colors[:12]}{'...' if len(colors)>12 else ''}")
+        assert len(colors) == len(ports) + 1
 
-        # sanity: API should give L+1 colors: [color(root), color(v1), ..., color(vL)]
-        assert (
-            len(colors) == len(ports) + 1
-        ), f"API returned {len(colors)} colors, expected {len(ports)+1}"
+        obs = PathObservation(ports=ports, colors=colors, name=f"P{k}")
+        paths.append(obs)
 
-        # 3) accumulate and check uniqueness
-        paths.append(PathObservation(ports=ports, colors=colors, name=f"P{k}"))
+        # Add only the new path constraints
+        s.add(add_path_constraints(spec, X, [obs], root_idx=root_idx))
 
-        def addl(spec: ProblemSpec, X: Vars) -> Iterable[BoolRef]:
-            cons: List[BoolRef] = []
-            cons += add_path_constraints(spec, X, paths, root_idx=0)
-            cons += symmetry_breakers(spec, X)  # ← optional, but helps a lot
-            return cons
-
-        is_unique, w0, w1 = unique_up_to_port_iso(ProblemSpec(n_vertices=n), addl=addl)
+        # Uniqueness check on the current solver using assumptions
+        is_unique, rep, alt = enumerate_uniqueness_with_assumptions(s, spec, X)
         print(f"[path {k}] unique up to port-preserving iso? {is_unique}")
         if is_unique:
             print(f"✅ Unique after {k} path(s).")
-            payload = build_guess_payload_from_model(w0, starting_room=0, n_ports=6, n_vertices=n)
-            # Your API wrapper might accept just the map dict:
-            print(f"{payload}")
-            print(puzz.guess(payload))
-            return True, paths
+            return True, paths, rep
 
     print(f"⚠️ Reached max_paths={max_paths} without uniqueness.")
-    return False, paths
+    return False, paths, None
 
 
-def model_to_arrays(m: ModelRef, n_vertices: int, n_ports: int):
-    colors = [int(m.eval(Int(f"c_{v}")).as_long()) for v in range(n_vertices)]
-    nxt = [
-        [int(m.eval(Int(f"nxt_{u}_{p}")).as_long()) for p in range(n_ports)]
-        for u in range(n_vertices)
+def model_to_arrays_using_X(
+    m: ModelRef, spec: ProblemSpec, X: Vars
+) -> Tuple[List[int], List[List[int]]]:
+    """Read colors and nxt[u][p] from the *actual* Vars in this solver."""
+    n, P = spec.n_vertices, spec.n_ports
+    colors = [int(m.eval(X.color[v]).as_long()) for v in range(n)]
+    # nxt[u][p] = Select(X.nxt_arr[p], u)
+    nxt_u_p = [
+        [int(m.eval(Select(X.nxt_arr[p], IntVal(u))).as_long()) for p in range(P)] for u in range(n)
     ]
-    return colors, nxt
+    return colors, nxt_u_p
+
+
+def model_to_arrays(
+    m: ModelRef, n_vertices: int, n_ports: int
+) -> Tuple[List[int], List[List[int]]]:
+    colors = [int(m.eval(Int(f"c_{v}")).as_long()) for v in range(n_vertices)]
+    nxt = []
+    for p in range(n_ports):
+        row = [
+            int(m.eval(Select(Array(f"nxt_p{p}", IntSort(), IntSort()), IntVal(u))).as_long())
+            for u in range(n_vertices)
+        ]
+        nxt.append(row)
+    # We often want nxt[u][p]; transpose:
+    nxt_u_p = [[nxt[p][u] for p in range(n_ports)] for u in range(n_vertices)]
+    return colors, nxt_u_p
 
 
 def build_guess_payload_from_model(
@@ -583,23 +650,29 @@ def build_connections_from_nxt(
     return pairs
 
 
-# ---------- 3) Final payload builder ----------
-
-
-# ---------- example main ----------
-
 if __name__ == "__main__":
 
     puzz = api.API()
+    n = 24
     while True:
-        ok, paths = collect_until_unique(
+        ok, paths, w0 = collect_until_unique(
             puzz,
-            problem_name="secundus",
-            n=12,
-            steps_per_node=18,  # your 18*n
+            problem_name="quartus",
+            n=n,
+            steps_per_node=18,
             root_idx=0,
             max_paths=50,
+            threads=CORES,
+            undirected=False,
         )
+        if ok and w0 is not None:
+            payload = build_guess_payload_from_model(
+                w0,
+                starting_room=0,
+                n_vertices=n,
+                n_ports=6,
+            )
+            print(puzz.guess(payload))
 
         print("\nFinal status:", "Unique ✅" if ok else "Not unique yet ❌")
         print("\n# --- Observations to reuse ---")
