@@ -1,0 +1,20 @@
+# ICFP programming contest, take 2
+
+# two paths are equal if they are led to by the same digit from equal paths.
+room Q' is M :-
+  room P is N, room Q is N,
+  step P P' is D, step Q Q' is D,
+  room P' is M.
+
+# wtf.
+door D X is Y :- room P is X, step P Q is D, room Q is Y.
+
+# Same color -> might be same or not.
+max is 110.
+room P is {0,4} :- color P is 0, P < max.
+room P is {1,5} :- color P is 1, P < max.
+room P is 2 :- color P is 2.
+room P is 3 :- color P is 3.
+
+# The initial room is 0.
+room 0 is 0.
