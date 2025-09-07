@@ -344,7 +344,6 @@ def unique_up_to_port_iso(
     return (True, m0, None)
 
 
-
 ExtraConstraints = Callable[[ProblemSpec, Vars], Iterable[BoolRef]]
 
 
@@ -635,20 +634,19 @@ def build_connections_from_nxt(
 
 
 PROBLEMS = {
-    3: 'probatio',
-    6: 'primus',
-    12: 'secundus',
-
-    18: 'tertius',
-    24: 'quartus',
-    30: 'quintus',
+    3: "probatio",
+    6: "primus",
+    12: "secundus",
+    18: "tertius",
+    24: "quartus",
+    30: "quintus",
 }
 
 
 if __name__ == "__main__":
 
     puzz = api.API()
-    n = 12
+    n = 18
     while True:
         ok, paths, w0 = collect_until_unique(
             puzz,
@@ -672,7 +670,7 @@ if __name__ == "__main__":
                 print("BROKEN", e)
                 continue
             print(res)
-            if res['correct']:
+            if res["correct"]:
                 break
 
         print("\nFinal status:", "Unique ✅" if ok else "Not unique yet ❌")
