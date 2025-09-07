@@ -653,11 +653,11 @@ def build_connections_from_nxt(
 if __name__ == "__main__":
 
     puzz = api.API()
-    n = 24
+    n = 6
     while True:
         ok, paths, w0 = collect_until_unique(
             puzz,
-            problem_name="quartus",
+            problem_name="primus",
             n=n,
             steps_per_node=18,
             root_idx=0,
