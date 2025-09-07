@@ -1,0 +1,217 @@
+color 0 is 0.
+step 0 1 is 2.
+color 1 is 1.
+step 1 2 is 5.
+color 2 is 2.
+step 2 3 is 5.
+color 3 is 0.
+step 3 4 is 5.
+color 4 is 0.
+step 4 5 is 0.
+color 5 is 1.
+step 5 6 is 2.
+color 6 is 1.
+step 6 7 is 5.
+color 7 is 3.
+step 7 8 is 3.
+color 8 is 0.
+step 8 9 is 3.
+color 9 is 3.
+step 9 10 is 5.
+color 10 is 1.
+step 10 11 is 0.
+color 11 is 1.
+step 11 12 is 0.
+color 12 is 0.
+step 12 13 is 0.
+color 13 is 1.
+step 13 14 is 0.
+color 14 is 0.
+step 14 15 is 0.
+color 15 is 1.
+step 15 16 is 2.
+color 16 is 1.
+step 16 17 is 3.
+color 17 is 1.
+step 17 18 is 2.
+color 18 is 3.
+step 18 19 is 5.
+color 19 is 1.
+step 19 20 is 0.
+color 20 is 1.
+step 20 21 is 1.
+color 21 is 0.
+step 21 22 is 4.
+color 22 is 3.
+step 22 23 is 3.
+color 23 is 0.
+step 23 24 is 2.
+color 24 is 0.
+step 24 25 is 0.
+color 25 is 1.
+step 25 26 is 0.
+color 26 is 0.
+step 26 27 is 5.
+color 27 is 0.
+step 27 28 is 1.
+color 28 is 1.
+step 28 29 is 2.
+color 29 is 1.
+step 29 30 is 2.
+color 30 is 1.
+step 30 31 is 2.
+color 31 is 1.
+step 31 32 is 4.
+color 32 is 1.
+step 32 33 is 3.
+color 33 is 1.
+step 33 34 is 4.
+color 34 is 3.
+step 34 35 is 5.
+color 35 is 1.
+step 35 36 is 2.
+color 36 is 3.
+step 36 37 is 3.
+color 37 is 0.
+step 37 38 is 5.
+color 38 is 0.
+step 38 39 is 3.
+color 39 is 2.
+step 39 40 is 4.
+color 40 is 2.
+step 40 41 is 2.
+color 41 is 1.
+step 41 42 is 4.
+color 42 is 3.
+step 42 43 is 5.
+color 43 is 1.
+step 43 44 is 2.
+color 44 is 3.
+step 44 45 is 1.
+color 45 is 1.
+step 45 46 is 3.
+color 46 is 0.
+step 46 47 is 2.
+color 47 is 1.
+step 47 48 is 5.
+color 48 is 2.
+step 48 49 is 2.
+color 49 is 1.
+step 49 50 is 3.
+color 50 is 0.
+step 50 51 is 4.
+color 51 is 3.
+step 51 52 is 1.
+color 52 is 1.
+step 52 53 is 0.
+color 53 is 1.
+step 53 54 is 0.
+color 54 is 0.
+step 54 55 is 0.
+color 55 is 1.
+step 55 56 is 3.
+color 56 is 1.
+step 56 57 is 2.
+color 57 is 3.
+step 57 58 is 3.
+color 58 is 0.
+step 58 59 is 1.
+color 59 is 3.
+step 59 60 is 0.
+color 60 is 1.
+step 60 61 is 4.
+color 61 is 1.
+step 61 62 is 2.
+color 62 is 1.
+step 62 63 is 5.
+color 63 is 3.
+step 63 64 is 2.
+color 64 is 0.
+step 64 65 is 3.
+color 65 is 3.
+step 65 66 is 2.
+color 66 is 0.
+step 66 67 is 2.
+color 67 is 0.
+step 67 68 is 5.
+color 68 is 0.
+step 68 69 is 1.
+color 69 is 1.
+step 69 70 is 5.
+color 70 is 3.
+step 70 71 is 2.
+color 71 is 0.
+step 71 72 is 4.
+color 72 is 0.
+step 72 73 is 2.
+color 73 is 0.
+step 73 74 is 1.
+color 74 is 3.
+step 74 75 is 3.
+color 75 is 0.
+step 75 76 is 5.
+color 76 is 0.
+step 76 77 is 5.
+color 77 is 0.
+step 77 78 is 3.
+color 78 is 3.
+step 78 79 is 4.
+color 79 is 0.
+step 79 80 is 4.
+color 80 is 3.
+step 80 81 is 2.
+color 81 is 0.
+step 81 82 is 2.
+color 82 is 0.
+step 82 83 is 2.
+color 83 is 0.
+step 83 84 is 5.
+color 84 is 0.
+step 84 85 is 5.
+color 85 is 0.
+step 85 86 is 4.
+color 86 is 0.
+step 86 87 is 0.
+color 87 is 1.
+step 87 88 is 3.
+color 88 is 1.
+step 88 89 is 1.
+color 89 is 2.
+step 89 90 is 5.
+color 90 is 0.
+step 90 91 is 4.
+color 91 is 3.
+step 91 92 is 4.
+color 92 is 0.
+step 92 93 is 1.
+color 93 is 1.
+step 93 94 is 4.
+color 94 is 1.
+step 94 95 is 2.
+color 95 is 1.
+step 95 96 is 3.
+color 96 is 1.
+step 96 97 is 0.
+color 97 is 1.
+step 97 98 is 0.
+color 98 is 0.
+step 98 99 is 1.
+color 99 is 3.
+step 99 100 is 5.
+color 100 is 1.
+step 100 101 is 2.
+color 101 is 3.
+step 101 102 is 5.
+color 102 is 1.
+step 102 103 is 1.
+color 103 is 2.
+step 103 104 is 1.
+color 104 is 0.
+step 104 105 is 3.
+color 105 is 2.
+step 105 106 is 4.
+color 106 is 2.
+step 106 107 is 1.
+color 107 is 0.
+step 107 108 is 1.
+color 108 is 1.
