@@ -87,6 +87,11 @@ def main():
 
     puzz.guess(output)
 
+    while True:
+        puzz.select('probatio')
+        res = puzz.guess(output)
+        if res['correct']:
+            break
 
 if __name__ == "__main__":
     main()
