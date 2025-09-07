@@ -60,7 +60,6 @@ problems = [
         3: 'probatio',
         6: 'primus',
         12: 'secundus',
-
         18: 'tertius',
         24: 'quartus',
         30: 'quintus',
@@ -91,17 +90,18 @@ def go(prob, N, cutoff):
     # NS = 18*N - 12
     NS = 4 * N - 3
 
-    NUM_SUFFIXES = 2
+    NUM_SUFFIXES = 1
 
     suffixes = [
         ''.join(str(random.randint(0, 5)) for _ in range(NS))
         for _ in range(NUM_SUFFIXES)
     ]
-    # assert NUM_SUFFIXES == 2
+    PREFIX_OFFSET = 1
     prefixes = [
-        '',
         '[3]',
     ]
+    if NUM_SUFFIXES >= 2:
+        prefixes.append('')
     if NUM_SUFFIXES == 3:
         prefixes.append('[2]')
 
@@ -119,7 +119,6 @@ def go(prob, N, cutoff):
     key_to_path = {}
 
     def process(results, bases, full_paths):
-
         for i, path in enumerate(bases):
             labels_n = [
                 results[i * NUM_SUFFIXES + j] for j in range(NUM_SUFFIXES)
@@ -131,10 +130,10 @@ def go(prob, N, cutoff):
 
             keys.add(key)
 
-            label = labels1[len(path)]
+            label = labels1[len(path) + PREFIX_OFFSET]
             print(repr(path), repr(full_paths[i * NUM_SUFFIXES]))
             print(len(path), NS, len(full_paths[i * NUM_SUFFIXES]))
-            assert len(path) + NS == len(full_paths[i * NUM_SUFFIXES])
+            # assert len(path) + NS == len(full_paths[i * NUM_SUFFIXES])
             path_to_key[path] = key
             key_to_path[key] = path
             if key in key_to_label:
@@ -211,7 +210,6 @@ def go(prob, N, cutoff):
         raise Nope(f'only got {len(keys)}')
 
     if len(key_adjacency) != N:
-        print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
         rich.print(key_adjacency)
         raise Nope(f'key_adjacency only got {len(key_adjacency)}')
 
@@ -223,12 +221,15 @@ def go(prob, N, cutoff):
     }
     rooms = [key_to_label[k] for k in skeys]
     starting = key_to_idx[path_to_key['']]
+    rooms[starting] = 0 # OVERRIDE
 
     rich.print(adj)
     output = output_graph(adj, rooms, starting)
 
-    puzz.guess(output)
-    print("WOOOP?", res['queryCount'])
+    nres = puzz.guess(output)
+    print("WOOOP?", res['queryCount'], nres['correct'])
+    # if not nres['correct']:
+    #     raise Nope("wrong!!")
 
 
 def main():
