@@ -37,12 +37,11 @@ from z3 import (
     set_param,
 )
 
-CORES = 6
+CORES = 12
 
 set_param("parallel.enable", True)  # allow internal parallelism
 set_param("sat.threads", CORES)  # SAT engine worker threads (if used)
 set_param("smt.relevancy", 2)  # more aggressive relevance propagation
-set_param("rewriter.arith_ineq_lhs", True)  # normalize inequalities
 set_param("parallel.enable", True)
 set_param("verbose", 0)
 set_param("trace", False)
@@ -494,7 +493,7 @@ def collect_until_unique(
     steps_per_node: int = 18,
     root_idx: int = 0,
     max_paths: int = 6,
-    threads: int = 8,
+    threads: int = CORES,
     undirected: bool = False,
     rng: random.Random | None = None,
 ) -> Tuple[bool, List[PathObservation], Optional[ModelRef]]:
@@ -506,7 +505,6 @@ def collect_until_unique(
     # Build one solver and keep reusing it
     s = SolverFor("QF_FD")
     s.set("threads", threads)
-    s.set("random_seed", 13)
     X = build_variables(spec)
     s.add(base_constraints(spec, X, enforce_undirected=undirected))
     # Optional symmetry breakers still work with arrays:
@@ -655,15 +653,17 @@ def build_connections_from_nxt(
 if __name__ == "__main__":
 
     puzz = api.API()
-    n = 18
+    n = 24
     while True:
         ok, paths, w0 = collect_until_unique(
             puzz,
-            problem_name="tertius",
+            problem_name="quartus",
             n=n,
             steps_per_node=18,
             root_idx=0,
             max_paths=50,
+            threads=CORES,
+            undirected=False,
         )
         if ok and w0 is not None:
             payload = build_guess_payload_from_model(
