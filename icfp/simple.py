@@ -1,4 +1,9 @@
 # rntz fiddling around with getting simple data
+#
+# to_dusa() is relevant for producing data to feed to dusa.
+#
+# solver() and topology() are an attempt to solve things myself.
+# they seem to be buggy.
 
 import api
 import random
