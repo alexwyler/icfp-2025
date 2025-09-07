@@ -258,7 +258,9 @@ def enumerate_uniqueness_with_assumptions(
 ) -> Tuple[bool, Optional[ModelRef], Optional[ModelRef]]:
     n, P = spec.n_vertices, spec.n_ports
 
-    if s.check() != sat:
+    res = s.check()
+    if res != sat:
+        print("???", res)
         return False, None, None  # constraints inconsistent
 
     m0 = s.model()
