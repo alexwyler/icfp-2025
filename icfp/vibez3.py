@@ -37,10 +37,10 @@ from z3 import (
     set_param,
 )
 
+CORES = 6
+
 set_param("parallel.enable", True)  # allow internal parallelism
-set_param("sat.threads", 6)  # SAT engine worker threads (if used)
-set_param("smt.random_seed", 13)  # reproducibility/perturbation
-set_param("sat.random_seed", 13)
+set_param("sat.threads", CORES)  # SAT engine worker threads (if used)
 set_param("smt.relevancy", 2)  # more aggressive relevance propagation
 set_param("rewriter.arith_ineq_lhs", True)  # normalize inequalities
 set_param("parallel.enable", True)
@@ -49,7 +49,7 @@ set_param("trace", False)
 
 
 # set maximum threads (use however many cores you want)
-set_param("parallel.threads.max", 6)
+set_param("parallel.threads.max", CORES)
 
 from icfp import api
 
@@ -309,8 +309,7 @@ def unique_up_to_port_iso(
     """
     # Build a fresh solver (we don't use your old orbit-block machinery)
     s = SolverFor("QF_FD")
-    s.set("threads", 6)  # per-solver thread hint
-    s.set("random_seed", 13)
+    s.set("threads", CORES)  # per-solver thread hint
     X = build_variables(spec)
     # Base constraints + caller-provided extras (paths, etc.)
     s.add(base_constraints(spec, X))
